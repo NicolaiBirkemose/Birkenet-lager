@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>birkenet.dk – Lager & Urtepotteskjulere</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Login View -->
+  <section id="login-view" class="login-screen">
+    <div class="login-card">
+      <h1>birkenet.dk</h1>
+      <p class="subtitle">Privat lageroversigt · Urtepotteskjulere</p>
+      <div class="login-actions">
+        <button id="btn-google" class="btn btn-outline">Log ind med Google</button>
+        <button id="btn-microsoft" class="btn btn-outline">Log ind med Microsoft</button>
+      </div>
+      <p id="login-error" class="error-msg hidden"></p>
+    </div>
+  </section>
+
+  <!-- App View -->
+  <div id="app-view" class="hidden">
+    <header class="topbar">
+      <div class="brand">
+        <strong>birkenet.dk</strong>
+        <span>Lager / Urtepotteskjulere</span>
+      </div>
+      <div class="user-bar">
+        <span id="user-email" class="user-email"></span>
+        <button id="btn-logout" class="btn btn-link">Log ud</button>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- Filter Panel -->
+      <section class="filter-panel">
+        <div class="filter-row">
+          <div class="field grow">
+            <label for="f-search">Søg</label>
+            <input id="f-search" type="search" placeholder="Navn, placering, materiale eller noter..." />
+          </div>
+          <div class="field">
+            <label for="f-material">Materiale</label>
+            <select id="f-material">
+              <option value="">Alle</option>
+              <option value="Keramik">Keramik</option>
+              <option value="Ler">Ler (Terrakotta)</option>
+              <option value="Plast">Plast</option>
+              <option value="Glas">Glas</option>
+              <option value="Beton">Beton</option>
+              <option value="Metal">Metal</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="f-drainage">Drænhul</label>
+            <select id="f-drainage">
+              <option value="">Alle</option>
+              <option value="true">Ja</option>
+              <option value="false">Nej</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="f-location">Placering</label>
+            <input id="f-location" type="text" placeholder="F.eks. Kælder..." />
+          </div>
+        </div>
+
+        <div class="filter-row">
+          <div class="field range-field">
+            <label>Indre diameter (cm)</label>
+            <div class="range-inputs">
+              <input id="f-inner-min" type="number" step="0.5" min="0" placeholder="Min" />
+              <span>–</span>
+              <input id="f-inner-max" type="number" step="0.5" min="0" placeholder="Max" />
+            </div>
+          </div>
+          <div class="field range-field">
+            <label>Højde (cm)</label>
+            <div class="range-inputs">
+              <input id="f-height-min" type="number" step="0.5" min="0" placeholder="Min" />
+              <span>–</span>
+              <input id="f-height-max" type="number" step="0.5" min="0" placeholder="Max" />
+            </div>
+          </div>
+          <div class="filter-actions">
+            <button id="btn-reset" class="btn btn-outline">Nulstil filtre</button>
+            <button id="btn-add" class="btn btn-primary">+ Tilføj urtepotteskjuler</button>
+          </div>
+        </div>
+      </section>
+
+      <div id="count-bar" class="count-bar"></div>
+      <section id="grid" class="grid"></section>
+    </main>
+  </div>
+
+  <!-- Add / Edit Modal -->
+  <dialog id="item-modal" class="modal">
+    <form id="item-form" method="dialog">
+      <h2 id="modal-title">Tilføj urtepotteskjuler</h2>
+      <input type="hidden" id="item-id" />
+
+      <div class="form-grid">
+        <div class="field span-2">
+          <label for="i-name">Navn *</label>
+          <input id="i-name" type="text" required placeholder="F.eks. Hvid rillet keramikskjuler" />
+        </div>
+
+        <div class="field">
+          <label for="i-inner">Indre diameter (cm) *</label>
+          <input id="i-inner" type="number" step="0.1" min="0" required />
+        </div>
+        <div class="field">
+          <label for="i-outer">Ydre diameter (cm)</label>
+          <input id="i-outer" type="number" step="0.1" min="0" />
+        </div>
+        <div class="field">
+          <label for="i-height">Højde (cm) *</label>
+          <input id="i-height" type="number" step="0.1" min="0" required />
+        </div>
+        <div class="field">
+          <label for="i-material">Materiale</label>
+          <select id="i-material">
+            <option value="Keramik">Keramik</option>
+            <option value="Ler">Ler (Terrakotta)</option>
+            <option value="Plast">Plast</option>
+            <option value="Glas">Glas</option>
+            <option value="Beton">Beton</option>
+            <option value="Metal">Metal</option>
+            <option value="Andet">Andet</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="i-location">Placering</label>
+          <input id="i-location" type="text" placeholder="F.eks. Kælder - Reol B - Kasse 2" />
+        </div>
+        <div class="field checkbox-field">
+          <label>
+            <input id="i-drainage" type="checkbox" />
+            Har drænhul i bunden
+          </label>
+        </div>
+
+        <div class="field span-2">
+          <label for="i-notes">Beskrivelse / noter (valgfri)</label>
+          <textarea id="i-notes" rows="3" placeholder="F.eks. Lille skår i bunden, passer til zink-underskål, købt i Silvan..."></textarea>
+        </div>
+
+        <div class="field span-2">
+          <label for="i-photo">Foto</label>
+          <input id="i-photo" type="file" accept="image/*" capture="environment" />
+          <small class="hint">Billedet komprimeres automatisk i browseren før upload.</small>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button id="btn-delete" type="button" class="btn btn-danger hidden">Slet</button>
+        <div class="spacer"></div>
+        <button id="btn-cancel" type="button" class="btn btn-outline">Annuller</button>
+        <button id="btn-save" type="submit" class="btn btn-primary">Gem</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
