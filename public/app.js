@@ -2,7 +2,6 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebas
 import {
   getAuth,
   GoogleAuthProvider,
-  OAuthProvider,
   signInWithPopup,
   signOut,
   onAuthStateChanged
@@ -11,6 +10,8 @@ import {
   getFirestore,
   collection,
   getDocs,
+  getDoc,
+  setDoc,
   addDoc,
   updateDoc,
   deleteDoc,
@@ -36,15 +37,139 @@ const firebaseConfig = {
 
 // 2. Keep this in sync with your Firestore & Storage Security Rules
 const ALLOWED_EMAILS = [
-  "nicolai.birkemose@birkenet.dk",
-  "shara.elhami@gmail.com"
+  "you@birkenet.dk",
+  "partner@gmail.com"
 ];
+
+// Translations
+const I18N = {
+  da: {
+    pageTitle: "birkenet.dk – Lager & Urtepotteskjulere",
+    subtitle: "Privat lageroversigt · Urtepotteskjulere",
+    brandSub: "Lager / Urtepotteskjulere",
+    loginGoogle: "Log ind med Google",
+    logout: "Log ud",
+    accessDenied: (email) => `Adgang nægtet for ${email}.`,
+    searchLabel: "Søg",
+    searchPlaceholder: "Navn, placering, materiale eller noter...",
+    materialLabel: "Materiale",
+    all: "Alle",
+    matCeramic: "Keramik",
+    matClay: "Ler (Terrakotta)",
+    matPlastic: "Plast",
+    matGlass: "Glas",
+    matConcrete: "Beton",
+    matMetal: "Metal",
+    matOther: "Andet",
+    drainageLabel: "Drænhul",
+    yes: "Ja",
+    no: "Nej",
+    locationLabel: "Placering",
+    locationFilterPlaceholder: "F.eks. Kælder...",
+    innerDiameterLabel: "Indre diameter (cm)",
+    innerDiameterReq: "Indre diameter (cm) *",
+    outerDiameterLabel: "Ydre diameter (cm)",
+    heightLabel: "Højde (cm)",
+    heightReq: "Højde (cm) *",
+    min: "Min",
+    max: "Max",
+    resetFilters: "Nulstil filtre",
+    addPot: "+ Tilføj urtepotteskjuler",
+    countText: (shown, total) => `Viser ${shown} af ${total} urtepotteskjulere`,
+    noPhoto: "Intet foto",
+    innerShort: "Indv. Ø",
+    outerShort: "ydre",
+    heightShort: "H",
+    noLocation: "Ingen placering",
+    modalAdd: "Tilføj urtepotteskjuler",
+    modalEdit: "Redigér urtepotteskjuler",
+    nameLabel: "Navn *",
+    namePlaceholder: "F.eks. Hvid rillet keramikskjuler",
+    locationPlaceholder: "F.eks. Kælder - Reol B - Kasse 2",
+    hasDrainage: "Har drænhul i bunden",
+    notesLabel: "Beskrivelse / noter (valgfri)",
+    notesPlaceholder: "F.eks. Lille skår i bunden, passer til zink-underskål, købt i Silvan...",
+    photoLabel: "Foto",
+    photoHint: "Billedet komprimeres automatisk i browseren før upload.",
+    delete: "Slet",
+    cancel: "Annuller",
+    save: "Gem",
+    saving: "Gemmer...",
+    confirmDelete: (name) => `Slet "${name}"?`
+  },
+  en: {
+    pageTitle: "birkenet.dk – Storage & Plant Pots",
+    subtitle: "Private storage inventory · Plant pots",
+    brandSub: "Storage / Plant pots",
+    loginGoogle: "Sign in with Google",
+    logout: "Sign out",
+    accessDenied: (email) => `Access denied for ${email}.`,
+    searchLabel: "Search",
+    searchPlaceholder: "Name, location, material or notes...",
+    materialLabel: "Material",
+    all: "All",
+    matCeramic: "Ceramic",
+    matClay: "Clay (Terracotta)",
+    matPlastic: "Plastic",
+    matGlass: "Glass",
+    matConcrete: "Concrete",
+    matMetal: "Metal",
+    matOther: "Other",
+    drainageLabel: "Drainage hole",
+    yes: "Yes",
+    no: "No",
+    locationLabel: "Location",
+    locationFilterPlaceholder: "e.g. Basement...",
+    innerDiameterLabel: "Inner diameter (cm)",
+    innerDiameterReq: "Inner diameter (cm) *",
+    outerDiameterLabel: "Outer diameter (cm)",
+    heightLabel: "Height (cm)",
+    heightReq: "Height (cm) *",
+    min: "Min",
+    max: "Max",
+    resetFilters: "Reset filters",
+    addPot: "+ Add plant pot",
+    countText: (shown, total) => `Showing ${shown} of ${total} plant pots`,
+    noPhoto: "No photo",
+    innerShort: "Inner Ø",
+    outerShort: "outer",
+    heightShort: "H",
+    noLocation: "No location",
+    modalAdd: "Add plant pot",
+    modalEdit: "Edit plant pot",
+    nameLabel: "Name *",
+    namePlaceholder: "e.g. White ribbed ceramic pot",
+    locationPlaceholder: "e.g. Basement - Shelf B - Box 2",
+    hasDrainage: "Has drainage hole",
+    notesLabel: "Description / notes (optional)",
+    notesPlaceholder: "e.g. Small chip at the bottom, fits zinc saucer...",
+    photoLabel: "Photo",
+    photoHint: "The image is automatically compressed in the browser before upload.",
+    delete: "Delete",
+    cancel: "Cancel",
+    save: "Save",
+    saving: "Saving...",
+    confirmDelete: (name) => `Delete "${name}"?`
+  }
+};
+
+const MATERIAL_KEYS = {
+  Keramik: "matCeramic",
+  Ler: "matClay",
+  Plast: "matPlastic",
+  Glas: "matGlass",
+  Beton: "matConcrete",
+  Metal: "matMetal",
+  Andet: "matOther"
+};
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
 const storage = getStorage(app);
 
+let currentLang = localStorage.getItem("preferredLang") || "da";
+let currentUser = null;
 let allItems = [];
 let editingItem = null;
 
@@ -58,38 +183,87 @@ const countBar = document.getElementById("count-bar");
 const modal = document.getElementById("item-modal");
 const form = document.getElementById("item-form");
 const btnDelete = document.getElementById("btn-delete");
+const langSelect = document.getElementById("lang-select");
+const langSelectLogin = document.getElementById("lang-select-login");
 
-// Auth buttons
+function t(key, ...args) {
+  const val = I18N[currentLang]?.[key] ?? I18N.da[key] ?? key;
+  return typeof val === "function" ? val(...args) : val;
+}
+
+function applyLanguage(lang) {
+  currentLang = I18N[lang] ? lang : "da";
+  localStorage.setItem("preferredLang", currentLang);
+  document.documentElement.lang = currentLang;
+  document.title = t("pageTitle");
+
+  langSelect.value = currentLang;
+  langSelectLogin.value = currentLang;
+
+  document.querySelectorAll("[data-i18n]").forEach((el) => {
+    el.textContent = t(el.dataset.i18n);
+  });
+  document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
+    el.placeholder = t(el.dataset.i18nPlaceholder);
+  });
+
+  if (modal.open) {
+    document.getElementById("modal-title").textContent = editingItem ? t("modalEdit") : t("modalAdd");
+  }
+  renderFiltered();
+}
+
+async function setLanguage(lang, persistToDb = true) {
+  applyLanguage(lang);
+  if (persistToDb && currentUser) {
+    try {
+      await setDoc(doc(db, "users", currentUser.uid), { lang: currentLang }, { merge: true });
+    } catch (_) {}
+  }
+}
+
+langSelect.addEventListener("change", (e) => setLanguage(e.target.value, true));
+langSelectLogin.addEventListener("change", (e) => setLanguage(e.target.value, false));
+
+// Apply initial language before login
+applyLanguage(currentLang);
+
+// Auth
 document.getElementById("btn-google").addEventListener("click", async () => {
   loginError.classList.add("hidden");
   await signInWithPopup(auth, new GoogleAuthProvider());
-});
-
-document.getElementById("btn-microsoft").addEventListener("click", async () => {
-  loginError.classList.add("hidden");
-  const provider = new OAuthProvider("microsoft.com");
-  await signInWithPopup(auth, provider);
 });
 
 document.getElementById("btn-logout").addEventListener("click", () => signOut(auth));
 
 onAuthStateChanged(auth, async (user) => {
   if (!user) {
+    currentUser = null;
     appView.classList.add("hidden");
     loginView.classList.remove("hidden");
     return;
   }
 
   if (!ALLOWED_EMAILS.includes(user.email)) {
-    loginError.textContent = `Adgang nægtet for ${user.email}.`;
+    loginError.textContent = t("accessDenied", user.email);
     loginError.classList.remove("hidden");
     await signOut(auth);
     return;
   }
 
+  currentUser = user;
   userEmailEl.textContent = user.email;
   loginView.classList.add("hidden");
   appView.classList.remove("hidden");
+
+  // Load saved language preference from Firestore
+  try {
+    const prefSnap = await getDoc(doc(db, "users", user.uid));
+    if (prefSnap.exists() && prefSnap.data().lang) {
+      applyLanguage(prefSnap.data().lang);
+    }
+  } catch (_) {}
+
   await loadItems();
 });
 
@@ -97,7 +271,7 @@ onAuthStateChanged(auth, async (user) => {
 async function loadItems() {
   const snap = await getDocs(collection(db, "items"));
   allItems = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-  allItems.sort((a, b) => (a.name || "").localeCompare(b.name || "", "da"));
+  allItems.sort((a, b) => (a.name || "").localeCompare(b.name || "", currentLang));
   renderFiltered();
 }
 
@@ -122,7 +296,8 @@ function renderFiltered() {
   const f = getFilters();
   const filtered = allItems.filter((item) => {
     if (f.q) {
-      const hay = [item.name, item.material, item.location, item.notes]
+      const matLabel = MATERIAL_KEYS[item.material] ? t(MATERIAL_KEYS[item.material]) : item.material;
+      const hay = [item.name, item.material, matLabel, item.location, item.notes]
         .filter(Boolean)
         .join(" ")
         .toLowerCase();
@@ -138,7 +313,7 @@ function renderFiltered() {
     return true;
   });
 
-  countBar.textContent = `Viser ${filtered.length} af ${allItems.length} urtepotteskjulere`;
+  countBar.textContent = t("countText", filtered.length, allItems.length);
   grid.innerHTML = "";
 
   for (const item of filtered) {
@@ -148,9 +323,10 @@ function renderFiltered() {
 
     const imgHtml = item.photoUrl
       ? `<img src="${item.photoUrl}" alt="${escapeHtml(item.name)}" loading="lazy" />`
-      : `<div class="card-placeholder">Intet foto</div>`;
+      : `<div class="card-placeholder">${t("noPhoto")}</div>`;
 
-    const outerText = item.outerDiameterCm ? ` (ydre: ${item.outerDiameterCm} cm)` : "";
+    const outerText = item.outerDiameterCm ? ` (${t("outerShort")}: ${item.outerDiameterCm} cm)` : "";
+    const matText = MATERIAL_KEYS[item.material] ? t(MATERIAL_KEYS[item.material]) : (item.material || "");
     const notesHtml = item.notes
       ? `<div class="card-notes" title="${escapeHtml(item.notes)}">${escapeHtml(item.notes)}</div>`
       : "";
@@ -159,9 +335,9 @@ function renderFiltered() {
       ${imgHtml}
       <div class="card-body">
         <h3 class="card-title">${escapeHtml(item.name)}</h3>
-        <div class="card-dims">Indv. Ø: ${item.innerDiameterCm} cm${outerText} · H: ${item.heightCm} cm</div>
-        <div class="card-meta">${escapeHtml(item.material || "")} · Drænhul: ${item.drainageHole ? "Ja" : "Nej"}</div>
-        <div class="card-meta">${escapeHtml(item.location || "Ingen placering")}</div>
+        <div class="card-dims">${t("innerShort")}: ${item.innerDiameterCm} cm${outerText} · ${t("heightShort")}: ${item.heightCm} cm</div>
+        <div class="card-meta">${escapeHtml(matText)} · ${t("drainageLabel")}: ${item.drainageHole ? t("yes") : t("no")}</div>
+        <div class="card-meta">${escapeHtml(item.location || t("noLocation"))}</div>
         ${notesHtml}
       </div>
     `;
@@ -186,7 +362,7 @@ document.getElementById("btn-cancel").addEventListener("click", () => modal.clos
 function openModal(item) {
   editingItem = item;
   form.reset();
-  document.getElementById("modal-title").textContent = item ? "Redigér urtepotteskjuler" : "Tilføj urtepotteskjuler";
+  document.getElementById("modal-title").textContent = item ? t("modalEdit") : t("modalAdd");
   document.getElementById("item-id").value = item?.id || "";
   document.getElementById("i-name").value = item?.name || "";
   document.getElementById("i-inner").value = item?.innerDiameterCm ?? "";
@@ -216,7 +392,7 @@ form.addEventListener("submit", async (e) => {
   e.preventDefault();
   const saveBtn = document.getElementById("btn-save");
   saveBtn.disabled = true;
-  saveBtn.textContent = "Gemmer...";
+  saveBtn.textContent = t("saving");
 
   try {
     const outerVal = document.getElementById("i-outer").value;
@@ -253,12 +429,12 @@ form.addEventListener("submit", async (e) => {
     await loadItems();
   } finally {
     saveBtn.disabled = false;
-    saveBtn.textContent = "Gem";
+    saveBtn.textContent = t("save");
   }
 });
 
 btnDelete.addEventListener("click", async () => {
-  if (!editingItem || !confirm(`Slet "${editingItem.name}"?`)) return;
+  if (!editingItem || !confirm(t("confirmDelete", editingItem.name))) return;
   if (editingItem.photoPath) {
     try { await deleteObject(ref(storage, editingItem.photoPath)); } catch (_) {}
   }
