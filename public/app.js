@@ -25,20 +25,19 @@ import {
   deleteObject
 } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-storage.js";
 
-// 1. Replace with your own config from Firebase Console
 const firebaseConfig = {
-  apiKey: "YOUR_API_KEY",
-  authDomain: "YOUR_PROJECT.firebaseapp.com",
-  projectId: "YOUR_PROJECT",
-  storageBucket: "YOUR_PROJECT.firebasestorage.app",
-  messagingSenderId: "YOUR_SENDER_ID",
-  appId: "YOUR_APP_ID"
+  apiKey: "AIzaSyAWYklROzgUaUvP3tJf-8S1x95aJ-MT49E",
+  authDomain: "birkenet-lager.firebaseapp.com",
+  projectId: "birkenet-lager",
+  storageBucket: "birkenet-lager.firebasestorage.app",
+  messagingSenderId: "530753705181",
+  appId: "1:530753705181:web:e19e9b7e96b0a1ea57f734"
 };
 
-// 2. Keep this in sync with your Firestore & Storage Security Rules
+// Keep this in sync with your Firestore & Storage Security Rules
 const ALLOWED_EMAILS = [
-  "you@birkenet.dk",
-  "partner@gmail.com"
+  "nicolai.birkemose@birkenet.dk",
+  "shara.elhami@gmail.com"
 ];
 
 // Translations
@@ -231,7 +230,14 @@ applyLanguage(currentLang);
 // Auth
 document.getElementById("btn-google").addEventListener("click", async () => {
   loginError.classList.add("hidden");
-  await signInWithPopup(auth, new GoogleAuthProvider());
+  try {
+    await signInWithPopup(auth, new GoogleAuthProvider());
+  } catch (err) {
+    if (err.code === "auth/popup-closed-by-user" || err.code === "auth/cancelled-popup-request") return;
+    console.error(err);
+    loginError.textContent = `${err.code || "error"}: ${err.message}`;
+    loginError.classList.remove("hidden");
+  }
 });
 
 document.getElementById("btn-logout").addEventListener("click", () => signOut(auth));
